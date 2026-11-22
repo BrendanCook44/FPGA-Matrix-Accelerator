@@ -57,20 +57,27 @@ module matrix_accelerator_tb;
             data_valid = 0;
         end
         
+        assert (dut.matrixA == matrixA && dut.matrixB == matrixB)
+            else $error("Matrix data mismatch.");
+        
         @ (posedge clk);
         assert (dut.state == COMPUTING_MATRIX)
             else $error("Load did not complete, state = %s", dut.state.name());
        
-       $display("Successfully Generated Matrix Values");
+       $display("Generated Matrix Values");
        
     endtask
     
     initial begin
         $display("Start of Matrix Accelerator Module Simulation");
         
+        $display("Loading Matrix Data...");
+        
         send_matrix_bytes();
         
+        $display("Matrix Data Loaded Successfully");
         
+        $display("Starting Matrix Computation");
         
         $finish;
 
