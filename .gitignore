@@ -70,3 +70,6 @@ xvhdl.*
 Thumbs.db
 .vscode/
 .idea/
+
+# AI context files
+CLAUDE.md
