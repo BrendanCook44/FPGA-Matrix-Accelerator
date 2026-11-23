@@ -1,4 +1,4 @@
-# FPGA Matrix Accelerator
+# FPGA Matrix ML Accelerator
 
 An 8×8 signed int8 matrix-multiply accelerator, written in SystemVerilog for the AMD Artix-7 (Digilent Basys 3). A host PC streams two matrices to the board over UART. The FPGA computes `C = A × B` with 20-bit accumulation and streams the result back. A Python host script checks it against NumPy.
 
