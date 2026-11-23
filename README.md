@@ -4,7 +4,7 @@ An 8×8 signed int8 matrix-multiply accelerator, written in SystemVerilog for th
 
 The project is being built in stages. A single-MAC sequential datapath is followed by a 64-PE output-stationary DSP48 array, and each stage is measured for utilization, timing and throughput on the same board.
 
-> **Status:** UART layer verified on hardware. Accelerator load and compute verified in simulation; transmit-path verification and board bring-up in progress. See [Project status](#project-status).
+> **Status:** UART layer verified on hardware. Accelerator load and compute verified in simulation; transmit-path verification and board bring-up in progress.
 
 ---
 
