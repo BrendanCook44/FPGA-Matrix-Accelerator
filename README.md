@@ -108,7 +108,7 @@ The UART layer was brought up first as an echo-plus-one design. It's kept as a k
     └── matrix_accelerator.py                  Host driver (pyserial + NumPy)
 ```
 
-The legacy UART and echo modules are Verilog. The accelerator and all testbenches are SystemVerilog.
+The UART and echo modules are Verilog. The accelerator and all testbenches are SystemVerilog.
 
 ---
 
@@ -120,11 +120,17 @@ The legacy UART and echo modules are Verilog. The accelerator and all testbenche
 
 The host script's dependencies are pinned in `pyproject.toml` and `uv.lock`. Any installed Python 3.13 or newer works.
 
-1. Install uv. Use the standalone installer (no existing Python needed):
+1. Install uv.
+
+   Windows:
    ```
-   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+   winget install astral-sh.uv
    ```
-   or `winget install astral-sh.uv`. If you already have Python, `pip install uv` also works.
+   macOS:
+   ```
+   brew install uv
+   ```
+   Then restart your terminal so it picks up the new PATH. Alternatives: Astral's [standalone installer](https://docs.astral.sh/uv/getting-started/installation/), or `pip install uv` if you already have Python.
 2. From the repo root:
    ```
    uv sync
@@ -139,7 +145,7 @@ The host script's dependencies are pinned in `pyproject.toml` and `uv.lock`. Any
 **Hardware**
 1. Set `matrix_accelerator_top` as the synthesis top and generate the bitstream.
 2. Program the Basys 3 over USB.
-3. Run the host script. The serial port is set in `open_serial_port()` and defaults to `COM3`.
+3. Run the host script. The serial port is set in `open_serial_port()` and defaults to `COM3` (Windows). On macOS, change it to the board's `/dev/tty.usbserial-*` device (`ls /dev/tty.usbserial-*` lists it).
    ```
    uv run scripts/matrix_accelerator.py
    ```
