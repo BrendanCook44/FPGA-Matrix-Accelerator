@@ -1,0 +1,14 @@
+[project]
+name = "fpga-matrix-accelerator"
+version = "0.1.0"
+description = "Host-side driver for the FPGA matrix accelerator (UART control + NumPy verification)"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "numpy>=2.0",
+    "pyserial>=3.5",
+]
+
+[tool.uv]
+# Scripts only, not an installable package
+package = false

@@ -21,13 +21,13 @@ module matrix_accelerator_tb;
     
     // Package Imports
     import matrix_accelerator_pkg::*;
-    
-    // Initial Simulation Setup
-    always #5 clk = ~clk;
-    
+
     // Matrix A & Matrix B Copies To Compare Testbench Results Against
     logic signed [7:0] matrixA [0:7][0:7];
     logic signed [7:0] matrixB [0:7][0:7];
+    
+    // Always Block Setup
+    always #5 clk = ~clk;
    
     // Fill Matrix A & Matrix B values
     task automatic send_matrix_bytes();

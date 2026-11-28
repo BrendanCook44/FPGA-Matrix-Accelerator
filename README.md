@@ -114,7 +114,22 @@ The legacy UART and echo modules are Verilog. The accelerator and all testbenche
 
 ## Building and running
 
-**Requirements:** Vivado 2025.2 (XSim), Digilent Basys 3, Python 3 with `pyserial` and `numpy`.
+**Requirements:** Vivado 2025.2 (XSim), Digilent Basys 3, [uv](https://docs.astral.sh/uv/) for the Python host environment.
+
+**Python environment**
+
+The host script's dependencies are pinned in `pyproject.toml` and `uv.lock`. Any installed Python 3.13 or newer works.
+
+1. Install uv. Use the standalone installer (no existing Python needed):
+   ```
+   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+   ```
+   or `winget install astral-sh.uv`. If you already have Python, `pip install uv` also works.
+2. From the repo root:
+   ```
+   uv sync
+   ```
+   This uses your existing Python (uv downloads one only if no 3.13+ is installed) and creates `.venv/` with the exact locked package versions. `uv run` (below) syncs automatically, so this step is optional.
 
 **Simulation**
 1. Open `vivado/matrix_accelerator.xpr`.
@@ -126,7 +141,7 @@ The legacy UART and echo modules are Verilog. The accelerator and all testbenche
 2. Program the Basys 3 over USB.
 3. Run the host script. The serial port is set in `open_serial_port()` and defaults to `COM3`.
    ```
-   python scripts/matrix_accelerator.py
+   uv run scripts/matrix_accelerator.py
    ```
 
 ---
