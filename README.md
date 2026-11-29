@@ -1,6 +1,6 @@
 # FPGA Matrix ML Accelerator
 
-An 8×8 signed int8 matrix-multiply accelerator, written in SystemVerilog for the AMD Artix-7 (Digilent Basys 3). A host PC streams two matrices to the board over UART. The FPGA computes `C = A × B` with 20-bit accumulation and streams the result back. A Python host script checks it against NumPy.
+An 8×8 signed int8 matrix-multiply accelerator, written in SystemVerilog for the AMD Artix-7 (Digilent Basys 3). A host PC streams two matrices to the board over UART. The FPGA computes `C = A × B` with an N-generic accumulator width and streams the result back. A Python host script checks it against NumPy.
 
 The project is being built in stages. A single-MAC sequential datapath is followed by a 64-PE output-stationary DSP48 array, and each stage is measured for utilization, timing and throughput on the same board.
 
@@ -28,20 +28,20 @@ stateDiagram-v2
     [*] --> RECEIVING_DATA
     RECEIVING_DATA --> COMPUTING_MATRIX: 2·N² bytes loaded
     COMPUTING_MATRIX --> TRANSMITTING_MATRIX: last C element stored
-    TRANSMITTING_MATRIX --> RECEIVING_DATA: 3·N² bytes sent
+    TRANSMITTING_MATRIX --> RECEIVING_DATA: BYTES_PER_ELEMENT·N² bytes sent
 ```
 
 | State | Behavior |
 |---|---|
 | `RECEIVING_DATA` | Each `data_valid` pulse stores `data_in` row-major into A (first N² bytes), then into B (next N²). |
 | `COMPUTING_MATRIX` | Nested `k → j → i` counters drive one multiply-accumulate per clock. When `k == N-1`, `accumulator + product` is written to `C[i][j]` and the accumulator clears. |
-| `TRANSMITTING_MATRIX` | Each `C[i][j]` is sent as 3 bytes, LSB first, row-major. A new byte is issued on `tx_ready && !tx_start`. The `!tx_start` guard stops a double send during the one-cycle lag before `tx_ready` drops. |
+| `TRANSMITTING_MATRIX` | Each `C[i][j]` is sent as `BYTES_PER_ELEMENT` bytes (3 for N = 8), LSB first, row-major. A new byte is issued on `tx_ready && !tx_start`. The `!tx_start` guard stops a double send during the one-cycle lag before `tx_ready` drops. |
 
 ### Numeric format
 
 - **Inputs:** signed int8 (two's complement).
-- **Accumulator / output:** 20-bit signed. The worst case is (−128)·(−128)·8 = 131,072 = 2¹⁷, which needs 19 bits signed. The design uses 20 bits for margin.
-- **On the wire:** each output element is padded to 24 bits, with the top byte sign-extended as `{{4{C[19]}}, C[19:16]}`, so the host can decode it with `int.from_bytes(b, "little", signed=True)`.
+- **Accumulator / output:** N-generic signed width, `ACCELERATOR_WIDTH = $clog2(128·128·N + 1) + 1`. The worst case is (−128)·(−128)·N; for N = 8 that's 131,072 = 2¹⁷, which needs 19 bits signed.
+- **On the wire:** each output element is sign-extended to `BYTES_PER_ELEMENT × 8` bits, where `BYTES_PER_ELEMENT = ceil(ACCELERATOR_WIDTH / 8)` (3 bytes, 24 bits for N = 8), then sent one byte at a time. The host decodes each group with `int.from_bytes(b, "little", signed=True)`.
 
 ---
 
