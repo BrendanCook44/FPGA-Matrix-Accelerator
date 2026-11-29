@@ -55,7 +55,7 @@ module matrix_accelerator_top_tb;
     
     initial begin
     
-        $display("Start of Matrix Accelerator Application Simulation");
+        $display("Start of matrix accelerator application simulation");
         
 
     

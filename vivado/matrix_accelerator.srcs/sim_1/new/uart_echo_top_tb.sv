@@ -54,7 +54,7 @@ module uart_echo_top_tb;
     
     initial begin
     
-        $display("Start of UART Echo Application Simulation");
+        $display("Start of UART echo application simulation");
         
         $monitor("Time = %0d, Data Sent Through RX Line = %b", $time, RsRx);
         
@@ -62,7 +62,7 @@ module uart_echo_top_tb;
         
         receive_byte(received);
     
-        $display("End of UART Echo Application Simulation");   
+        $display("End of UART echo application simulation");   
     
     end
     

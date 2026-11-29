@@ -21,7 +21,7 @@ module uart_tx_tb;
     always #5 clk = ~clk;
     
     initial begin
-        $display("Start of UART TX Simulation");
+        $display("Start of UART TX simulation");
         
         $monitor("Time = %0d, Data Sent Through TX Line = %b", $time, tx_line);
         

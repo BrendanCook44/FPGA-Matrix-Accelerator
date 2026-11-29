@@ -92,7 +92,7 @@ module matrix_accelerator_tb;
         end
         
         assert (dut.matrixA == matrixA && dut.matrixB == matrixB)
-            else $error("Matrix data mismatch.");
+            else $error("Matrix data mismatch");
 
         assert (dut.state == COMPUTING_MATRIX)
             else $error("Load did not complete, state = %s", dut.state.name());
@@ -106,7 +106,7 @@ module matrix_accelerator_tb;
     endtask
     
     initial begin
-        $display("Start of Matrix Accelerator Module Simulation");
+        $display("Start of matrix accelerator module simulation");
 
         // Test: all -128 (worst-case positive magnitude)
         $display("Test: constant A = -128, B = -128");
@@ -114,7 +114,7 @@ module matrix_accelerator_tb;
         send_matrix_bytes();
         verify_output_matrix();
 
-        $display("End of Matrix Accelerator Module Simulation");
+        $display("End of matrix accelerator module simulation");
         $finish;
     end
     

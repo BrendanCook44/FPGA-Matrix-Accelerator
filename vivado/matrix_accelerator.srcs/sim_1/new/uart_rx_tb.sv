@@ -40,7 +40,7 @@ module uart_rx_tb;
     always #5 clk = ~clk;
     
     initial begin
-        $display("Start of UART RX Simulation");
+        $display("Start of UART RX simulation");
         
         $monitor("Time = %0d, Data Received Through RX Line = %b", $time, data_out);
         $monitor("Data Valid New Value: %b", data_valid);
