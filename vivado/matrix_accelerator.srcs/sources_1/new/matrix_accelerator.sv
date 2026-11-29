@@ -1,11 +1,11 @@
 `timescale 1ns / 1ps
 
 // FSM - Matrix Accelerator:
-// 1 - Populate A Matrix (Row Major Order) - First 64 Bytes from UART RX
-// 2 - Populate B Matrix (Row Major Order) - Next 64 Bytes from UART RX
+// 1 - Populate A Matrix (Row Major Order) - First N*N Bytes from UART RX (64 for N = 8)
+// 2 - Populate B Matrix (Row Major Order) - Next N*N Bytes from UART RX (64 for N = 8)
 // 3 - Compute C Matrix
-// 4 - Send C Matrix 192 Bytes Out To UART TX
-// 5 - Set state to RECEIVING_DATA
+// 4 - Send C Matrix Out To UART TX - N*N*BYTES_PER_ELEMENT Bytes, LSB first per element (192 for N = 8)
+// 5 - Return to RECEIVING_DATA
 
 // i - Which row/line - changing it moves up or down
 // j - Which column -  how far along the line - changing it moves left or right
@@ -20,6 +20,12 @@ module matrix_accelerator #(
     output logic tx_start = 0,
     input logic tx_ready
     );
+
+    // Width of the accumulator and each output matrix element, in bits
+    // Worst case magnitude: (-128) * (-128) * N; +1 inside $clog2 to hold that value itself, +1 for the sign bit (19 for N = 8)
+    localparam ACCELERATOR_WIDTH = $clog2(128 * 128 * N + 1) + 1;
+    // Bytes sent over UART per output element: ceil(ACCELERATOR_WIDTH / 8) (3 for N = 8)
+    localparam BYTES_PER_ELEMENT = (ACCELERATOR_WIDTH + 7) / 8;
     
     // Package Imports
     import matrix_accelerator_pkg::*;
@@ -27,39 +33,50 @@ module matrix_accelerator #(
     // Internal Module Declarations
 
     // i, j, k matrix location counters
-    logic [3:0] i = 0;
-    logic [3:0] j = 0;
-    logic [3:0] k = 0;
+    logic [$clog2(N)-1:0] i = 0;
+    logic [$clog2(N)-1:0] j = 0;
+    logic [$clog2(N)-1:0] k = 0;
     
-    // When sending a 20 bit output matrix element out via UART TX, keep track of which segment of bytes have to be sent out
-    // 0 (0 - 7)
-    // 1 (8 - 15)
-    // 2 (16 - 19)
-    logic [2:0] byteIndex = 0;
+    // Which byte of the current output element is being sent over UART TX (0 to BYTES_PER_ELEMENT - 1)
+    // N = 8 (19-bit element, 3 bytes): 0 = [7:0], 1 = [15:8], 2 = [23:16] (bits 23:19 are sign extension)
+    logic [$clog2(BYTES_PER_ELEMENT)-1:0] byteIndex = 0;
     logic [7:0] tx_byte;
     
     // Matrix A
-    logic signed [7:0] matrixA [0:7][0:7];
+    logic signed [7:0] matrixA [N][N];
     
     // Matrix B
-    logic signed [7:0] matrixB [0:7][0:7];
+    logic signed [7:0] matrixB [N][N];
     
     // Output Matrix C
-    logic signed [19:0] matrixC [0:7][0:7];
+    logic signed [ACCELERATOR_WIDTH-1:0] matrixC [N][N];
     
     // State
     state_t state = RECEIVING_DATA;
     matrix_selection_t matrix_select = MATRIX_A;
 
     // Accumulator    
-    logic signed [19:0] accumulator = 0;
+    logic signed [ACCELERATOR_WIDTH-1:0] accumulator = 0;
     
+    // always_comb begin
+    //     case (byteIndex)
+    //         0:       tx_byte = matrixC[i][j][7:0];
+    //         1:       tx_byte = matrixC[i][j][15:8];
+    //         default: tx_byte = {{4{matrixC[i][j][19]}}, matrixC[i][j][19:16]};
+    //     endcase
+    // end
+
+    // Create a single signal that contains the entire output matrix element
+    logic signed [BYTES_PER_ELEMENT*8-1:0] tx_element;
+
+    // Copy the MSB of the output matrix and pad into the rest of the signal bits
     always_comb begin
-        case (byteIndex)
-            0:       tx_byte = matrixC[i][j][7:0];
-            1:       tx_byte = matrixC[i][j][15:8];
-            default: tx_byte = {{4{matrixC[i][j][19]}}, matrixC[i][j][19:16]};
-        endcase
+        tx_element = {{BYTES_PER_ELEMENT*8-ACCELERATOR_WIDTH{matrixC[i][j][ACCELERATOR_WIDTH-1]}}, matrixC[i][j]};
+    end
+
+    // Select bit index of the sign extended element
+    always_comb begin
+        tx_byte = tx_element[byteIndex*8+:8];
     end
     
     always_ff @ (posedge clk) begin
@@ -150,7 +167,7 @@ module matrix_accelerator #(
                 data_out <= tx_byte;
                 tx_start <= 1;
                 
-                if (byteIndex == 2) begin
+                if (byteIndex == BYTES_PER_ELEMENT-1) begin
                     byteIndex <= 0;
                     i <= 0;
                     j <= 0;
@@ -166,7 +183,7 @@ module matrix_accelerator #(
                 data_out <= tx_byte;
                 tx_start <= 1;
                 
-                if (byteIndex == 2) begin
+                if (byteIndex == BYTES_PER_ELEMENT-1) begin
                     byteIndex <= 0;
                     i <= i + 1;
                     j <= 0;
@@ -182,7 +199,7 @@ module matrix_accelerator #(
                     data_out <= tx_byte;
                     tx_start <= 1;
                     
-                    if (byteIndex == 2) begin
+                    if (byteIndex == BYTES_PER_ELEMENT-1) begin
                         byteIndex <= 0;
                         j <= j + 1;
                     end

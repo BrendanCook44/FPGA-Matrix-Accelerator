@@ -23,38 +23,70 @@ module matrix_accelerator_tb;
     import matrix_accelerator_pkg::*;
 
     // Matrix A & Matrix B Copies To Compare Testbench Results Against
-    logic signed [7:0] matrixA [0:7][0:7];
-    logic signed [7:0] matrixB [0:7][0:7];
+    logic signed [7:0] matrixA [N][N];
+    logic signed [7:0] matrixB [N][N];
     
     // Always Block Setup
     always #5 clk = ~clk;
+    
+    // Task to fill matrices with random values
+    task automatic fill_random();
+        for (int i = 0; i < N; i++) begin
+            for (int j = 0; j < N; j++) begin
+                matrixA[i][j] = $urandom();
+                matrixB[i][j] = $urandom();
+            end
+        end
+    endtask
+    
+    // Task to fill matrices with an identity matrix
+    // A * I = A
+    task automatic fill_identity();
+        int counter = 0;
+
+        for (int i = 0; i < N; i++) begin
+            for (int j = 0; j < N; j++) begin
+                matrixA[i][j] = counter;
+                counter = counter + 1;
+
+                matrixB[i][j] = (i == j);
+            end
+        end
+    endtask
+    
+    // Task to fill matrices with constant values
+    task automatic fill_constant(input logic signed [7:0] a_constant, input logic signed [7:0] b_constant);
+        for (int i = 0; i < N; i++) begin
+            for (int j = 0; j < N; j++) begin
+                matrixA[i][j] = a_constant;
+                matrixB[i][j] = b_constant;
+            end
+        end
+    endtask
+
+    task automatic send_element(input logic signed [7:0] element);
+        // Send matrix value
+        @ (negedge clk);
+            data_valid = 1;
+            data_in = element;
+        @ (negedge clk);
+            data_valid = 0;
+    endtask
    
-    // Fill Matrix A & Matrix B values
+    // Load bytes into A and B matrices
     task automatic send_matrix_bytes();
        
         // Send matrix values
-        for (int idx = 0; idx < 2 * N * N; idx++) begin
-            @ (negedge clk);
-            // assign random values to module
-            data_in = $urandom();
-            data_valid = 1;
-            
-            if (idx < N * N) begin
-                // calculate the rows and columns by determining how many rows and columns came before it
-                int rows = idx / N;
-                int cols = idx % N;
-                matrixA[rows][cols] = data_in;
-
+        for (int i = 0; i < N; i++) begin
+            for (int j = 0; j < N; j++) begin
+                send_element(matrixA[i][j]);
             end
-            
-            else begin
-                int rows = (idx - N * N) / N;
-                int cols = (idx - N * N) % N;
-                matrixB[rows][cols] = data_in;
-            end
+        end
 
-            @ (negedge clk);
-            data_valid = 0;
+        for (int i = 0; i < N; i++) begin
+            for (int j = 0; j < N; j++) begin
+                send_element(matrixB[i][j]);
+            end
         end
         
         assert (dut.matrixA == matrixA && dut.matrixB == matrixB)
@@ -67,19 +99,25 @@ module matrix_accelerator_tb;
        $display("Generated Matrix Values");
        
     endtask
+
+    // Verify output matrix results and compare to golden values computed from testbench side copies
+    task automatic verify_output_matrix();
+        $display("Verifying output matrix...");
+    endtask
     
     initial begin
         $display("Start of Matrix Accelerator Module Simulation");
         
         $display("Loading Matrix Data...");
         
+        fill_constant(-128, -128);
         send_matrix_bytes();
         
         $display("Matrix Data Loaded Successfully");
         
         $display("Starting Matrix Computation");
         
-        $finish;
+        //$finish;
 
     end
     
