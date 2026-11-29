@@ -57,21 +57,13 @@ module matrix_accelerator #(
 
     // Accumulator    
     logic signed [ACCELERATOR_WIDTH-1:0] accumulator = 0;
-    
-    // always_comb begin
-    //     case (byteIndex)
-    //         0:       tx_byte = matrixC[i][j][7:0];
-    //         1:       tx_byte = matrixC[i][j][15:8];
-    //         default: tx_byte = {{4{matrixC[i][j][19]}}, matrixC[i][j][19:16]};
-    //     endcase
-    // end
 
     // Create a single signal that contains the entire output matrix element
     logic signed [BYTES_PER_ELEMENT*8-1:0] tx_element;
 
     // Copy the MSB of the output matrix and pad into the rest of the signal bits
     always_comb begin
-        tx_element = {{BYTES_PER_ELEMENT*8-ACCELERATOR_WIDTH{matrixC[i][j][ACCELERATOR_WIDTH-1]}}, matrixC[i][j]};
+        tx_element = {{(BYTES_PER_ELEMENT*8-ACCELERATOR_WIDTH){matrixC[i][j][ACCELERATOR_WIDTH-1]}}, matrixC[i][j]};
     end
 
     // Select bit index of the sign extended element

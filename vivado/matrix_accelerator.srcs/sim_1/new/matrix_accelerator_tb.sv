@@ -64,13 +64,14 @@ module matrix_accelerator_tb;
         end
     endtask
 
+    // Drive one byte on the RX interface: data_valid high for exactly one clock
+    // Driven on negedges so values are stable at the posedge the DUT samples on
     task automatic send_element(input logic signed [7:0] element);
-        // Send matrix value
         @ (negedge clk);
-            data_valid = 1;
-            data_in = element;
+        data_valid = 1;
+        data_in = element;
         @ (negedge clk);
-            data_valid = 0;
+        data_valid = 0;
     endtask
    
     // Load bytes into A and B matrices
@@ -91,13 +92,11 @@ module matrix_accelerator_tb;
         
         assert (dut.matrixA == matrixA && dut.matrixB == matrixB)
             else $error("Matrix data mismatch.");
-        
-        @ (posedge clk);
+
         assert (dut.state == COMPUTING_MATRIX)
             else $error("Load did not complete, state = %s", dut.state.name());
-       
-       $display("Generated Matrix Values");
-       
+
+        $display("Load complete: %0d bytes sent, DUT in COMPUTING_MATRIX", 2 * N * N);
     endtask
 
     // Verify output matrix results and compare to golden values computed from testbench side copies
@@ -107,18 +106,15 @@ module matrix_accelerator_tb;
     
     initial begin
         $display("Start of Matrix Accelerator Module Simulation");
-        
-        $display("Loading Matrix Data...");
-        
+
+        // Test: all -128 (worst-case positive magnitude)
+        $display("Test: constant A = -128, B = -128");
         fill_constant(-128, -128);
         send_matrix_bytes();
-        
-        $display("Matrix Data Loaded Successfully");
-        
-        $display("Starting Matrix Computation");
-        
-        //$finish;
+        verify_output_matrix();
 
+        $display("End of Matrix Accelerator Module Simulation");
+        $finish;
     end
     
 endmodule
