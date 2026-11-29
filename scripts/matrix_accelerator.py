@@ -54,7 +54,7 @@ def main():
     serial_port = open_serial_port(115200)
     print("Serial port opened")
 
-    # Test Matrix A and B all 0's
+    # Test: matrices A and B all zeros
     matrix_a = [[0] * 8 for _ in range(8)]
     matrix_b = [[0] * 8 for _ in range(8)]
     send_matrix_data(serial_port, matrix_a, matrix_b)

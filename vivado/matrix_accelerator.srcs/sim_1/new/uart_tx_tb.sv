@@ -17,7 +17,7 @@ module uart_tx_tb;
         .tx_ready(tx_ready)
     );
     
-    // Initial Simulation Setup
+    // Initial simulation setup
     always #5 clk = ~clk;
     
     initial begin

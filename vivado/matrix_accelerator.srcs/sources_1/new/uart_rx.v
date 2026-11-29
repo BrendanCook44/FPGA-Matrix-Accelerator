@@ -3,8 +3,8 @@
 // FSM - UART RX:
 // 1 - Listen for line transition from HIGH to LOW
 // 2 - Start sampling in the middle of each of the 8 bits
-// 3 - Assign bit on RX_LINE during sample to DATA_OUT[bit_index]
-// 4 - Set DATA_VALID to true for consumption of data after sampling the last bit
+// 3 - Assign bit on rx_line during sample to data_out[bit_index]
+// 4 - Set data_valid to true for consumption of data after sampling the last bit
 // 5 - Set state to IDLE
 
 module uart_rx #(
@@ -20,7 +20,7 @@ module uart_rx #(
     localparam INITIAL_CHECK = 1;
     localparam RECEIVING = 2;
     
-    // Internal Module Declarations
+    // Internal module declarations
     reg [$clog2(CLKS_PER_BIT)-1:0] counter;
     reg [3:0] bit_index = 0;
     reg [1:0] state = IDLE;
@@ -29,12 +29,12 @@ module uart_rx #(
     reg clockDomainSync2 = 1;
     
     always @ (posedge clk) begin
-        // Sync boundary between FTDI Chip & FPGA CLK
+        // Sync boundary between FTDI chip & FPGA clock
         clockDomainSync1 <= rx_line;
         clockDomainSync2 <= clockDomainSync1;
         prev_edge <= clockDomainSync2;
         
-        // Check if Data Valid was triggered last pulse and reset to 0
+        // Check if data_valid was triggered last pulse and reset to 0
         if (data_valid == 1) begin
             data_valid <= 0;
         end

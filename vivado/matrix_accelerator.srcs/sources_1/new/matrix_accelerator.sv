@@ -1,10 +1,10 @@
 `timescale 1ns / 1ps
 
 // FSM - Matrix Accelerator:
-// 1 - Populate A Matrix (Row Major Order) - First N*N Bytes from UART RX (64 for N = 8)
-// 2 - Populate B Matrix (Row Major Order) - Next N*N Bytes from UART RX (64 for N = 8)
-// 3 - Compute C Matrix
-// 4 - Send C Matrix Out To UART TX - N*N*BYTES_PER_ELEMENT Bytes, LSB first per element (192 for N = 8)
+// 1 - Populate matrix A (row-major order) - first N*N bytes from UART RX (64 for N = 8)
+// 2 - Populate matrix B (row-major order) - next N*N bytes from UART RX (64 for N = 8)
+// 3 - Compute matrix C
+// 4 - Send matrix C out to UART TX - N*N*BYTES_PER_ELEMENT bytes, LSB first per element (192 for N = 8)
 // 5 - Return to RECEIVING_DATA
 
 // i - Which row/line - changing it moves up or down
@@ -28,10 +28,10 @@ module matrix_accelerator #(
     // Bytes sent over UART per output element: ceil(ACCELERATOR_WIDTH / 8) (3 for N = 8)
     localparam BYTES_PER_ELEMENT = (ACCELERATOR_WIDTH + 7) / 8;
     
-    // Package Imports
+    // Package imports
     import matrix_accelerator_pkg::*;
     
-    // Internal Module Declarations
+    // Internal module declarations
 
     // i, j, k matrix location counters
     logic [$clog2(N)-1:0] i = 0;
@@ -49,7 +49,7 @@ module matrix_accelerator #(
     // Matrix B
     logic signed [7:0] matrixB [N][N];
     
-    // Output Matrix C
+    // Output matrix C
     logic signed [ACCELERATOR_WIDTH-1:0] matrixC [N][N];
     
     // State
@@ -79,7 +79,7 @@ module matrix_accelerator #(
         end
         
         if (state == RECEIVING_DATA && data_valid) begin
-            // Listen for N * N * 2 Bytes to Populate Matrices A and B
+            // Listen for N * N * 2 bytes to populate matrices A and B
             if (i == N-1 && j == N-1) begin
                 i <= 0;
                 j <= 0;
@@ -154,7 +154,7 @@ module matrix_accelerator #(
         end
 
         else if (state == TRANSMITTING_MATRIX) begin
-            // Send Matrix C via UART TX in Row Major Order
+            // Send matrix C via UART TX in row-major order
             // Don't modify i and j until all bytes for an output element are sent out
             if (i == N-1 && j == N-1 && tx_ready && !tx_start) begin
                 data_out <= tx_byte;

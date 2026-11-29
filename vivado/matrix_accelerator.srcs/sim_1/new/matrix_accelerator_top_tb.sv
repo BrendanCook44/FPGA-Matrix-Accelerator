@@ -17,40 +17,40 @@ module matrix_accelerator_top_tb;
     
     task send_byte(input [7:0] data);
     
-        // Send Start Bit
+        // Send start bit
         RsRx = 1'b0;
         repeat (CLKS_PER_BIT) @(posedge clk);
         
-        // Send 8 Data Bits
+        // Send 8 data bits
         for (int i = 0; i < 8; i++) begin
             RsRx = data[i];
             repeat (CLKS_PER_BIT) @(posedge clk);
         end
         
-        // Send Stop Bit
+        // Send stop bit
         RsRx = 1'b1;
         repeat (CLKS_PER_BIT) @(posedge clk);
     endtask
     
     task receive_byte(output [7:0] data);
     
-        // Listen for Start Bit
+        // Listen for start bit
         @(negedge RsTx)
         repeat (CLKS_PER_BIT / 2) @(posedge clk);
         assert (RsTx == 0);
         
-        // Receive 8 Data Bits
+        // Receive 8 data bits
         for (int i = 0; i < 8; i++) begin
             repeat (CLKS_PER_BIT) @(posedge clk);
             data[i] = RsTx;
         end
         
-        // Receive Stop Bit
+        // Receive stop bit
         repeat (CLKS_PER_BIT) @(posedge clk);
         assert (RsTx == 1);
     endtask
     
-    // Initial Simulation Setup
+    // Initial simulation setup
     always #5 clk = ~clk;
     
     initial begin

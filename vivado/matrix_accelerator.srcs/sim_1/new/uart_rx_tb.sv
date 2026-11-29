@@ -17,17 +17,17 @@ module uart_rx_tb;
     
     task send_byte(input [7:0] data);
     
-        // Send Start Bit
+        // Send start bit
         rx_line = 1'b0;
         repeat (CLKS_PER_BIT) @(posedge clk);
         
-        // Send 8 Data Bits
+        // Send 8 data bits
         for (int i = 0; i < 8; i++) begin
             rx_line = data[i];
             repeat (CLKS_PER_BIT) @(posedge clk);
         end
         
-        // Send Stop Bit
+        // Send stop bit
         rx_line = 1'b1;
         repeat (CLKS_PER_BIT) @(posedge clk);
     endtask
@@ -36,7 +36,7 @@ module uart_rx_tb;
         @ (posedge data_valid) assert (data_out == data) else $error("Expected %h, got %h", data, data_out);
     endtask
     
-    // Initial Simulation Setup
+    // Initial simulation setup
     always #5 clk = ~clk;
     
     initial begin

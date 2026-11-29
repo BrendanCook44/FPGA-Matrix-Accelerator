@@ -4,13 +4,13 @@ module matrix_accelerator_top #(
     parameter CLKS_PER_BIT = 868,
     parameter N = 8
 )(
-    // External Wires (Mapped To Hardware Via XDC File)
+    // External wires (mapped to hardware via XDC file)
     input wire RsRx,
     output wire RsTx,
     input wire clk
     );
 
-    // Internal Wires
+    // Internal wires
     wire [7:0] rx_byte;
     wire data_valid;
     wire [7:0] echo_byte;

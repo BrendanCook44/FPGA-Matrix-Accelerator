@@ -1,9 +1,9 @@
 `timescale 1ns / 1ps
 
 // FSM - UART Echo:
-// 1 - Receive a byte via UART RX Module
+// 1 - Receive a byte via UART RX module
 // 2 - Add +1 to received byte
-// 3 - Transmit modified +1 byte out via UART TX Module
+// 3 - Transmit modified +1 byte out via UART TX module
 
 module echo_core(
     input wire clk,
@@ -14,7 +14,7 @@ module echo_core(
     input wire tx_ready
     );
     
-    // Internal Module Declarations
+    // Internal module declarations
     
    always @ (posedge clk) begin
         if (data_valid && tx_ready) begin
