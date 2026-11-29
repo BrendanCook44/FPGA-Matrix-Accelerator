@@ -19,14 +19,15 @@ module matrix_accelerator_tb;
         .tx_ready(tx_ready)
     );
     
-    // Package Imports
+    // Package imports
     import matrix_accelerator_pkg::*;
 
-    // Matrix A & Matrix B Copies To Compare Testbench Results Against
+    // Matrix copies to compare testbench results against
     logic signed [7:0] matrixA [N][N];
     logic signed [7:0] matrixB [N][N];
+    logic signed [31:0] matrixC [N][N];
     
-    // Always Block Setup
+    // Clock generation: 10 ns period (100 MHz)
     always #5 clk = ~clk;
     
     // Task to fill matrices with random values

@@ -24,6 +24,7 @@ module matrix_accelerator #(
     // Width of the accumulator and each output matrix element, in bits
     // Worst case magnitude: (-128) * (-128) * N; +1 inside $clog2 to hold that value itself, +1 for the sign bit (19 for N = 8)
     localparam ACCELERATOR_WIDTH = $clog2(128 * 128 * N + 1) + 1;
+    
     // Bytes sent over UART per output element: ceil(ACCELERATOR_WIDTH / 8) (3 for N = 8)
     localparam BYTES_PER_ELEMENT = (ACCELERATOR_WIDTH + 7) / 8;
     
