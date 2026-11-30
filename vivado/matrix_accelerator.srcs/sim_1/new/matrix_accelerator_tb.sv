@@ -32,7 +32,7 @@ module matrix_accelerator_tb;
     // Package imports
     import matrix_accelerator_pkg::*;
 
-    // Matrix copies to compare testbench results against
+    // Matrix copies to compare DUT results against
     logic signed [7:0] matrixA [N][N];
     logic signed [7:0] matrixB [N][N];
     logic signed [31:0] matrixC [N][N];
@@ -104,7 +104,6 @@ module matrix_accelerator_tb;
    
     // Load bytes into A and B matrices
     task automatic send_matrix_bytes();
-
         // Reset TX byte queue when sending new matrix values
         tx_bytes.delete();
        
@@ -128,6 +127,24 @@ module matrix_accelerator_tb;
             else $error("Load did not complete, state = %s", dut.state.name());
 
         $display("Load complete: %0d bytes sent, DUT in COMPUTING_MATRIX", 2 * N * N);
+    endtask
+
+    // Compute golden output matrix C in simulation for comparison
+    task automatic compute_golden_output_matrix();
+        int accumulator = 0;
+
+        // Compute Matrix C
+        for (int i = 0; i < N; i++) begin
+            for (int j = 0; j < N; j++) begin
+                accumulator = 0;
+                for (int k = 0; k < N; k++) begin
+                    accumulator = accumulator + (matrixA[i][k] * matrixB[k][j]);
+                end
+
+                // Exit k loop iteration: assign matrix C element
+                matrixC[i][j] = accumulator;
+            end
+        end
     endtask
 
     // Verify output matrix results and compare to golden values computed from testbench side copies
