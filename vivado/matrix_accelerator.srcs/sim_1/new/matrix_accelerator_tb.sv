@@ -13,6 +13,13 @@ module matrix_accelerator_tb;
     // Real value is 10 x CLKS_PER_BIT in hardware
     localparam TX_BUSY_CLKS = 20;
 
+    // Width of the accumulator and each output matrix element, in bits
+    // Worst case magnitude: (-128) * (-128) * N; +1 inside $clog2 to hold that value itself, +1 for the sign bit (19 for N = 8)
+    localparam ACCELERATOR_WIDTH = $clog2(128 * 128 * N + 1) + 1;
+    
+    // Bytes sent over UART per output element: ceil(ACCELERATOR_WIDTH / 8) (3 for N = 8)
+    localparam BYTES_PER_ELEMENT = (ACCELERATOR_WIDTH + 7) / 8;
+
     matrix_accelerator #(.N(N)) dut (
         .clk(clk),
         .data_in(data_in),
@@ -126,7 +133,6 @@ module matrix_accelerator_tb;
     // Verify output matrix results and compare to golden values computed from testbench side copies
     task automatic verify_output_matrix();
         $display("Verifying output matrix...");
-
 
     endtask
     
