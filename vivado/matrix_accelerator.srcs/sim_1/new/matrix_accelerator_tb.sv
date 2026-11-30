@@ -10,6 +10,9 @@ module matrix_accelerator_tb;
     logic tx_ready = 1;
     localparam N = 8;
 
+    // Real value is 10 x CLKS_PER_BIT in hardware
+    localparam TX_BUSY_CLKS = 20;
+
     matrix_accelerator #(.N(N)) dut (
         .clk(clk),
         .data_in(data_in),
@@ -26,9 +29,26 @@ module matrix_accelerator_tb;
     logic signed [7:0] matrixA [N][N];
     logic signed [7:0] matrixB [N][N];
     logic signed [31:0] matrixC [N][N];
+
+    // Queue to hold TX bytes received from the DUT
+    logic [7:0] tx_bytes[$];
     
     // Clock generation: 10 ns period (100 MHz)
     always #5 clk = ~clk;
+
+    // UART TX model: capture each byte and push to TX byte queue for value comparison
+    always @ (posedge clk) begin
+        if (tx_start && tx_ready) begin
+            tx_bytes.push_back(data_out);
+            tx_ready <= 0;
+
+            // Hold TX ready low to simulate UART TX load
+            repeat (TX_BUSY_CLKS) @(posedge clk);
+
+            // Signal ready for DUT to send next TX byte
+            tx_ready <= 1;
+        end
+    end
     
     // Task to fill matrices with random values
     task automatic fill_random();
@@ -77,6 +97,9 @@ module matrix_accelerator_tb;
    
     // Load bytes into A and B matrices
     task automatic send_matrix_bytes();
+
+        // Reset TX byte queue when sending new matrix values
+        tx_bytes.delete();
        
         // Send matrix values
         for (int i = 0; i < N; i++) begin
@@ -103,6 +126,8 @@ module matrix_accelerator_tb;
     // Verify output matrix results and compare to golden values computed from testbench side copies
     task automatic verify_output_matrix();
         $display("Verifying output matrix...");
+
+
     endtask
     
     initial begin
