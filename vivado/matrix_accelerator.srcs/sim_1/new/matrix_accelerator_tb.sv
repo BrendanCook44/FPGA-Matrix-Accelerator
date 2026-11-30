@@ -20,6 +20,12 @@ module matrix_accelerator_tb;
     // Bytes sent over UART per output element: ceil(ACCELERATOR_WIDTH / 8) (3 for N = 8)
     localparam BYTES_PER_ELEMENT = (ACCELERATOR_WIDTH + 7) / 8;
 
+    // Total bytes the DUT sends for one output matrix (192 for N = 8)
+    localparam EXPECTED_TX_BYTES = N * N * BYTES_PER_ELEMENT;
+
+    // Timeout for the output wait: TX busy time for every byte, x3 margin to cover the N^3 compute cycles and handshake edges
+    localparam EXPECTED_MAX_CLOCK_CYCLES = EXPECTED_TX_BYTES * TX_BUSY_CLKS * 3;
+
     matrix_accelerator #(.N(N)) dut (
         .clk(clk),
         .data_in(data_in),
@@ -149,7 +155,23 @@ module matrix_accelerator_tb;
 
     // Verify output matrix results and compare to golden values computed from testbench side copies
     task automatic verify_output_matrix();
+        int counter = 0;
+
         $display("Verifying output matrix...");
+
+        // Loop until either tx bytes are present or terminate condition is reached
+        while (tx_bytes.size() < EXPECTED_TX_BYTES && (counter < EXPECTED_MAX_CLOCK_CYCLES)) begin
+            @ (posedge clk);
+            counter = counter + 1;
+        end
+
+        // Check if there are sufficient bytes after the loop breaks
+        if (tx_bytes.size() < EXPECTED_TX_BYTES) begin
+            $error("Timed out waiting for output matrix: received %0d of %0d bytes", tx_bytes.size(), EXPECTED_TX_BYTES);
+            return;
+        end
+
+        // Assemble DUT output matrix and compare to golden output matrix C
 
     endtask
     
@@ -159,6 +181,7 @@ module matrix_accelerator_tb;
         // Test: all -128 (worst-case positive magnitude)
         $display("Test: constant A = -128, B = -128");
         fill_constant(-128, -128);
+        compute_golden_output_matrix();
         send_matrix_bytes();
         verify_output_matrix();
 
