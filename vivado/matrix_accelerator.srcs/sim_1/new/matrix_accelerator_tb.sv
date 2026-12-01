@@ -159,7 +159,8 @@ module matrix_accelerator_tb;
     // Verify output matrix results and compare to golden values computed from testbench side copies
     task automatic verify_output_matrix();
         int counter = 0;
-
+        int errorCount = 0;
+        logic signed [BYTES_PER_ELEMENT * 8 - 1:0] rx_element;
 
         $display("Verifying output matrix...");
 
@@ -176,7 +177,37 @@ module matrix_accelerator_tb;
         end
 
         // Assemble DUT output matrix and compare to golden output matrix C
+        for (int i = 0; i < N; i++) begin
+            for (int j = 0; j < N; j++) begin
+                // Assemble rx element from tx bytes, LSB first
+                for (int byteIndex = 0; byteIndex < BYTES_PER_ELEMENT; byteIndex++) begin
+                    rx_element[byteIndex*8 +: 8] = tx_bytes.pop_front();
+                end
 
+                // Padding check: bits above the sign bit must all match it (all 0s or all 1s)
+                assert (rx_element[BYTES_PER_ELEMENT*8-1 : ACCELERATOR_WIDTH-1] == '0 ||
+                        rx_element[BYTES_PER_ELEMENT*8-1 : ACCELERATOR_WIDTH-1] == '1)
+                    else begin
+                        $error("Bad sign extension at [%0d][%0d]: raw element = %h", i, j, rx_element);
+                        errorCount = errorCount + 1;
+                    end
+
+                // Convert rx element to signed 32-bit integer
+                received_output_matrix[i][j] = $signed(rx_element);
+
+                assert (received_output_matrix[i][j] == matrixC[i][j])
+                    else begin
+                        $error("Output matrix mismatch at [%0d][%0d]: received %0d, expected %0d", i, j, received_output_matrix[i][j], matrixC[i][j]);
+                        errorCount = errorCount + 1;
+                    end
+            end
+        end
+
+        if (errorCount > 0) begin
+            $error("Test failed with %0d errors", errorCount);
+        end else begin
+            $display("Test passed: all %0d output elements matched", N * N);
+        end
     endtask
     
     initial begin
