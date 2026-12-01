@@ -220,6 +220,27 @@ module matrix_accelerator_tb;
         send_matrix_bytes();
         verify_output_matrix();
 
+        // Test: -128, B = 127 (worst-case negative magnitude)
+        $display("Test: constant A = -128, B = 127");
+        fill_constant(-128, 127);
+        compute_golden_output_matrix();
+        send_matrix_bytes();
+        verify_output_matrix();
+
+        // Test: Identity matrix
+        $display("Test: Identity matrix");
+        fill_identity();
+        compute_golden_output_matrix();
+        send_matrix_bytes();
+        verify_output_matrix();
+
+        // Test: Random matrix
+        // $display("Test: Random matrix");
+        // fill_random();
+        // compute_golden_output_matrix();
+        // send_matrix_bytes();
+        // verify_output_matrix();
+
         $display("End of matrix accelerator module simulation");
         $finish;
     end
