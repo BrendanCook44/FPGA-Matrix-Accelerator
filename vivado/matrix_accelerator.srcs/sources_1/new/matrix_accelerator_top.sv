@@ -13,7 +13,7 @@ module matrix_accelerator_top #(
     // Internal wires
     wire [7:0] rx_byte;
     wire data_valid;
-    wire [7:0] echo_byte;
+    wire [7:0] tx_byte;
     wire tx_start;
     wire tx_ready;
 
@@ -29,13 +29,13 @@ module matrix_accelerator_top #(
         .data_in(rx_byte),
         .data_valid(data_valid),
         .tx_ready(tx_ready),
-        .data_out(echo_byte),
+        .data_out(tx_byte),
         .tx_start(tx_start)
     );
     
     uart_tx # (.CLKS_PER_BIT(CLKS_PER_BIT)) u_tx(
         .clk(clk),
-        .data_to_send(echo_byte),
+        .data_to_send(tx_byte),
         .tx_start(tx_start),
         .tx_ready(tx_ready),
         .tx_line(RsTx)

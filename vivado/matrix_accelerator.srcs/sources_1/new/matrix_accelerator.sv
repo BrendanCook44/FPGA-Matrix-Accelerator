@@ -40,17 +40,17 @@ module matrix_accelerator #(
     
     // Which byte of the current output element is being sent over UART TX (0 to BYTES_PER_ELEMENT - 1)
     // N = 8 (19-bit element, 3 bytes): 0 = [7:0], 1 = [15:8], 2 = [23:16] (bits 23:19 are sign extension)
-    logic [$clog2(BYTES_PER_ELEMENT)-1:0] byteIndex = 0;
+    logic [$clog2(BYTES_PER_ELEMENT)-1:0] byte_index = 0;
     logic [7:0] tx_byte;
     
     // Matrix A
-    logic signed [7:0] matrixA [N][N];
+    logic signed [7:0] matrix_a [N][N];
     
     // Matrix B
-    logic signed [7:0] matrixB [N][N];
+    logic signed [7:0] matrix_b [N][N];
     
     // Output matrix C
-    logic signed [ACCELERATOR_WIDTH-1:0] matrixC [N][N];
+    logic signed [ACCELERATOR_WIDTH-1:0] matrix_c [N][N];
     
     // State
     state_t state = RECEIVING_DATA;
@@ -64,12 +64,12 @@ module matrix_accelerator #(
 
     // Copy the MSB of the output matrix and pad into the rest of the signal bits
     always_comb begin
-        tx_element = {{(BYTES_PER_ELEMENT*8-ACCELERATOR_WIDTH){matrixC[i][j][ACCELERATOR_WIDTH-1]}}, matrixC[i][j]};
+        tx_element = {{(BYTES_PER_ELEMENT*8-ACCELERATOR_WIDTH){matrix_c[i][j][ACCELERATOR_WIDTH-1]}}, matrix_c[i][j]};
     end
 
     // Select bit index of the sign extended element
     always_comb begin
-        tx_byte = tx_element[byteIndex*8+:8];
+        tx_byte = tx_element[byte_index*8+:8];
     end
     
     always_ff @ (posedge clk) begin
@@ -85,12 +85,12 @@ module matrix_accelerator #(
                 j <= 0;
             
                 if (matrix_select == MATRIX_A) begin
-                    matrixA[i][j] <= data_in;
+                    matrix_a[i][j] <= data_in;
                     matrix_select <= MATRIX_B;
                 end
                 
                 else begin
-                    matrixB[i][j] <= data_in;
+                    matrix_b[i][j] <= data_in;
                     matrix_select <= MATRIX_A;
                     state <= COMPUTING_MATRIX;
                 end
@@ -101,11 +101,11 @@ module matrix_accelerator #(
                  j <= 0;
                  
                 if (matrix_select == MATRIX_A) begin
-                    matrixA[i][j] <= data_in;
+                    matrix_a[i][j] <= data_in;
                 end
                 
                 else begin
-                    matrixB[i][j] <= data_in;
+                    matrix_b[i][j] <= data_in;
                 end
             end
             
@@ -113,11 +113,11 @@ module matrix_accelerator #(
                 j <= j + 1;
                 
                 if (matrix_select == MATRIX_A) begin
-                    matrixA[i][j] <= data_in;
+                    matrix_a[i][j] <= data_in;
                 end
                 
                 else begin
-                    matrixB[i][j] <= data_in;
+                    matrix_b[i][j] <= data_in;
                 end
             end
         end
@@ -127,7 +127,7 @@ module matrix_accelerator #(
                 i <= 0;
                 j <= 0;
                 k <= 0;
-                matrixC[i][j] <= (matrixA[i][k] * matrixB[k][j]) + accumulator;
+                matrix_c[i][j] <= (matrix_a[i][k] * matrix_b[k][j]) + accumulator;
                 accumulator <= 0;
                 state <= TRANSMITTING_MATRIX;
             end
@@ -136,19 +136,19 @@ module matrix_accelerator #(
                 i <= i + 1;
                 j <= 0;
                 k <= 0;
-                matrixC[i][j] <= (matrixA[i][k] * matrixB[k][j]) + accumulator;
+                matrix_c[i][j] <= (matrix_a[i][k] * matrix_b[k][j]) + accumulator;
                 accumulator <= 0;
             end
             
             else if (k == N-1 && j < N-1) begin
                  j <= j + 1;
                  k <= 0;
-                 matrixC[i][j] <= (matrixA[i][k] * matrixB[k][j]) + accumulator;
+                 matrix_c[i][j] <= (matrix_a[i][k] * matrix_b[k][j]) + accumulator;
                  accumulator <= 0;
             end
             
             else begin
-                accumulator <= accumulator + (matrixA[i][k] * matrixB[k][j]);
+                accumulator <= accumulator + (matrix_a[i][k] * matrix_b[k][j]);
                 k <= k + 1;
             end
         end
@@ -160,15 +160,15 @@ module matrix_accelerator #(
                 data_out <= tx_byte;
                 tx_start <= 1;
                 
-                if (byteIndex == BYTES_PER_ELEMENT-1) begin
-                    byteIndex <= 0;
+                if (byte_index == BYTES_PER_ELEMENT-1) begin
+                    byte_index <= 0;
                     i <= 0;
                     j <= 0;
                     state <= RECEIVING_DATA;
                 end
                 
                 else begin
-                    byteIndex <= byteIndex + 1;
+                    byte_index <= byte_index + 1;
                 end
             end
             
@@ -176,14 +176,14 @@ module matrix_accelerator #(
                 data_out <= tx_byte;
                 tx_start <= 1;
                 
-                if (byteIndex == BYTES_PER_ELEMENT-1) begin
-                    byteIndex <= 0;
+                if (byte_index == BYTES_PER_ELEMENT-1) begin
+                    byte_index <= 0;
                     i <= i + 1;
                     j <= 0;
                 end
                 
                 else begin
-                    byteIndex <= byteIndex + 1;
+                    byte_index <= byte_index + 1;
                 end
             end
             
@@ -192,13 +192,13 @@ module matrix_accelerator #(
                     data_out <= tx_byte;
                     tx_start <= 1;
                     
-                    if (byteIndex == BYTES_PER_ELEMENT-1) begin
-                        byteIndex <= 0;
+                    if (byte_index == BYTES_PER_ELEMENT-1) begin
+                        byte_index <= 0;
                         j <= j + 1;
                     end
                 
                     else begin
-                        byteIndex <= byteIndex + 1;
+                        byte_index <= byte_index + 1;
                     end
                 end
             end

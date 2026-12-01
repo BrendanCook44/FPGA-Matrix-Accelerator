@@ -41,12 +41,12 @@ module matrix_accelerator_tb;
     // Package imports
     import matrix_accelerator_pkg::*;
 
-    // Matrix testbench copies to compare DUT results against
-    logic signed [7:0] matrixA [N][N];
-    logic signed [7:0] matrixB [N][N];
-    logic signed [31:0] matrixC [N][N];
-    
-    // DUT result matrix
+    // Testbench copies of A and B, and golden C computed from them (32-bit, independent of ACCELERATOR_WIDTH)
+    logic signed [7:0] matrix_a [N][N];
+    logic signed [7:0] matrix_b [N][N];
+    logic signed [31:0] matrix_c [N][N];
+
+    // Output matrix C as received over the TX interface, reassembled and sign-extended
     logic signed [31:0] received_output_matrix [N][N];
 
     // Queue to hold TX bytes received from the DUT
@@ -73,8 +73,8 @@ module matrix_accelerator_tb;
     task automatic fill_random(input int seed);
         for (int i = 0; i < N; i++) begin
             for (int j = 0; j < N; j++) begin
-                matrixA[i][j] = $random(seed);
-                matrixB[i][j] = $random(seed);
+                matrix_a[i][j] = $random(seed);
+                matrix_b[i][j] = $random(seed);
             end
         end
     endtask
@@ -86,10 +86,10 @@ module matrix_accelerator_tb;
 
         for (int i = 0; i < N; i++) begin
             for (int j = 0; j < N; j++) begin
-                matrixA[i][j] = counter;
+                matrix_a[i][j] = counter;
                 counter = counter + 1;
 
-                matrixB[i][j] = (i == j);
+                matrix_b[i][j] = (i == j);
             end
         end
     endtask
@@ -98,8 +98,8 @@ module matrix_accelerator_tb;
     task automatic fill_constant(input logic signed [7:0] a_constant, input logic signed [7:0] b_constant);
         for (int i = 0; i < N; i++) begin
             for (int j = 0; j < N; j++) begin
-                matrixA[i][j] = a_constant;
-                matrixB[i][j] = b_constant;
+                matrix_a[i][j] = a_constant;
+                matrix_b[i][j] = b_constant;
             end
         end
     endtask
@@ -122,17 +122,17 @@ module matrix_accelerator_tb;
         // Send matrix values
         for (int i = 0; i < N; i++) begin
             for (int j = 0; j < N; j++) begin
-                send_element(matrixA[i][j]);
+                send_element(matrix_a[i][j]);
             end
         end
 
         for (int i = 0; i < N; i++) begin
             for (int j = 0; j < N; j++) begin
-                send_element(matrixB[i][j]);
+                send_element(matrix_b[i][j]);
             end
         end
         
-        assert (dut.matrixA == matrixA && dut.matrixB == matrixB)
+        assert (dut.matrix_a == matrix_a && dut.matrix_b == matrix_b)
             else $error("Matrix data mismatch");
 
         assert (dut.state == COMPUTING_MATRIX)
@@ -150,11 +150,11 @@ module matrix_accelerator_tb;
             for (int j = 0; j < N; j++) begin
                 accumulator = 0;
                 for (int k = 0; k < N; k++) begin
-                    accumulator = accumulator + (matrixA[i][k] * matrixB[k][j]);
+                    accumulator = accumulator + (matrix_a[i][k] * matrix_b[k][j]);
                 end
 
                 // Exit k loop iteration: assign matrix C element
-                matrixC[i][j] = accumulator;
+                matrix_c[i][j] = accumulator;
             end
         end
     endtask
@@ -162,7 +162,7 @@ module matrix_accelerator_tb;
     // Verify output matrix results and compare to golden values computed from testbench side copies
     task automatic verify_output_matrix();
         int counter = 0;
-        int errorCount = 0;
+        int error_count = 0;
         logic signed [BYTES_PER_ELEMENT * 8 - 1:0] rx_element;
 
         $display("Verifying output matrix...");
@@ -183,8 +183,8 @@ module matrix_accelerator_tb;
         for (int i = 0; i < N; i++) begin
             for (int j = 0; j < N; j++) begin
                 // Assemble rx element from tx bytes, LSB first
-                for (int byteIndex = 0; byteIndex < BYTES_PER_ELEMENT; byteIndex++) begin
-                    rx_element[byteIndex*8 +: 8] = tx_bytes.pop_front();
+                for (int byte_index = 0; byte_index < BYTES_PER_ELEMENT; byte_index++) begin
+                    rx_element[byte_index*8 +: 8] = tx_bytes.pop_front();
                 end
 
                 // Padding check: bits above the sign bit must all match it (all 0s or all 1s)
@@ -192,22 +192,22 @@ module matrix_accelerator_tb;
                         rx_element[BYTES_PER_ELEMENT*8-1 : ACCELERATOR_WIDTH-1] == '1)
                     else begin
                         $error("Bad sign extension at [%0d][%0d]: raw element = %h", i, j, rx_element);
-                        errorCount = errorCount + 1;
+                        error_count = error_count + 1;
                     end
 
                 // Convert rx element to signed 32-bit integer
                 received_output_matrix[i][j] = $signed(rx_element);
 
-                assert (received_output_matrix[i][j] == matrixC[i][j])
+                assert (received_output_matrix[i][j] == matrix_c[i][j])
                     else begin
-                        $error("Output matrix mismatch at [%0d][%0d]: received %0d, expected %0d", i, j, received_output_matrix[i][j], matrixC[i][j]);
-                        errorCount = errorCount + 1;
+                        $error("Output matrix mismatch at [%0d][%0d]: received %0d, expected %0d", i, j, received_output_matrix[i][j], matrix_c[i][j]);
+                        error_count = error_count + 1;
                     end
             end
         end
 
-        if (errorCount > 0) begin
-            $error("Test failed with %0d errors", errorCount);
+        if (error_count > 0) begin
+            $error("Test failed with %0d errors", error_count);
         end else begin
             $display("Test passed: all %0d output elements matched", N * N);
         end
