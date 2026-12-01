@@ -1,0 +1,31 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.2 (win64) Build 6299465 Fri Nov 14 19:35:11 GMT 2025
+| Date         : Mon Nov 30 22:45:23 2026
+| Host         : Brendan-PC running 64-bit major release  (build 9200)
+| Command      : report_utilization -hierarchical -file {E:/Downloads/FPGA Project/Matrix Accelerator/lut_mult/utilization_hier.rpt}
+| Design       : matrix_accelerator_top
+| Device       : xc7a35tcpg236-1
+| Speed File   : -1
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++----------------------------+--------------------+------------+------------+---------+------+------+--------+--------+------------+
+|          Instance          |       Module       | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++----------------------------+--------------------+------------+------------+---------+------+------+--------+--------+------------+
+| matrix_accelerator_top     |              (top) |       1276 |       1276 |       0 |    0 | 2355 |      0 |      0 |          0 |
+|   (matrix_accelerator_top) |              (top) |          0 |          0 |       0 |    0 |    0 |      0 |      0 |          0 |
+|   u_matrix_accelerator     | matrix_accelerator |       1222 |       1222 |       0 |    0 | 2301 |      0 |      0 |          0 |
++----------------------------+--------------------+------------+------------+---------+------+------+--------+--------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+

@@ -82,7 +82,7 @@ The UART layer was brought up first as an echo-plus-one design. It's kept as a k
 
 ### Single-MAC accelerator
 
-*Pending board bring-up:* utilization, WNS/fmax and measured transfer vs. compute time.
+*Pending board bring-up:* utilization, WNS/fmax and measured transfer vs. compute time. Implementation reports for each build are in [`reports/`](reports/).
 
 ### 64-PE DSP array
 
@@ -104,6 +104,7 @@ The UART layer was brought up first as an echo-plus-one design. It's kept as a k
 │       │   └── uart_echo_top.v, echo_core.v   Phase 0 echo design
 │       ├── sim_1/new/*_tb.sv                  SystemVerilog testbenches
 │       └── constrs_1/.../Basys-3-Master.xdc   Pin and clock constraints
+├── reports/                                   Vivado utilization and timing reports per build
 └── scripts/
     └── matrix_accelerator.py                  Host driver (pyserial + NumPy)
 ```
