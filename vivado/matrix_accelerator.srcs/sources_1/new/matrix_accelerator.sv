@@ -3,7 +3,7 @@
 // FSM - Matrix Accelerator:
 // 1 - Populate matrix A (row-major order) - first N*N bytes from UART RX (64 for N = 8)
 // 2 - Populate matrix B (row-major order) - next N*N bytes from UART RX (64 for N = 8)
-// 3 - Compute matrix C
+// 3 - Compute matrix C - N*N parallel MACs (one DSP each), one k step per clock, N cycles total
 // 4 - Send matrix C out to UART TX - N*N*BYTES_PER_ELEMENT bytes, LSB first per element (192 for N = 8)
 // 5 - Return to RECEIVING_DATA
 
@@ -51,16 +51,13 @@ module matrix_accelerator #(
     
     // Output matrix C
     logic signed [ACCELERATOR_WIDTH-1:0] matrix_c [N][N];
-    
+
     // State
     state_t state = RECEIVING_DATA;
     matrix_selection_t matrix_select = MATRIX_A;
 
-    // Accumulator    
-    logic signed [ACCELERATOR_WIDTH-1:0] accumulator = 0;
-
-    // Product of the current operands; recomputed whenever i, j or k change
-    (* use_dsp = "yes" *) logic signed [15:0] product;
+    // One product per DSP Slice: product[row][column] = A[row][k] * B[k][column] for the current k
+    (* use_dsp = "yes" *) logic signed [15:0] product [N][N];
 
     // Create a single signal that contains the entire output matrix element
     logic signed [BYTES_PER_ELEMENT*8-1:0] tx_element;
@@ -75,9 +72,14 @@ module matrix_accelerator #(
         tx_byte = tx_element[byte_index*8+:8];
     end
 
-    // Compute the product of the current operands
+    // Compute every DSP Slice's product in parallel
+    // Each row of DSP Slices shares A[row][k] and each column shares B[k][column], so only k selects operands
     always_comb begin
-        product = matrix_a[i][k] * matrix_b[k][j];
+        for (int row = 0; row < N; row++) begin
+            for (int column = 0; column < N; column++) begin
+                product[row][column] = matrix_a[row][k] * matrix_b[k][column];
+            end
+        end
     end
     
     always_ff @ (posedge clk) begin
@@ -131,32 +133,20 @@ module matrix_accelerator #(
         end
     
         else if (state == COMPUTING_MATRIX) begin
-            if (i == N-1 && j == N-1 && k == N-1) begin
-                i <= 0;
-                j <= 0;
+            // All N*N PEs accumulate in parallel
+            for (int row = 0; row < N; row++) begin
+                for (int column = 0; column < N; column++) begin
+                    // k == 0 starts a fresh sum (adds 0 instead of the old value), discarding C from the previous transaction
+                    matrix_c[row][column] <= (k == 0 ? $signed({ACCELERATOR_WIDTH{1'b0}}) : matrix_c[row][column]) + product[row][column];
+                end
+            end
+
+            if (k == N-1) begin
                 k <= 0;
-                matrix_c[i][j] <= product + accumulator;
-                accumulator <= 0;
                 state <= TRANSMITTING_MATRIX;
             end
-            
-            else if (k == N-1 && j == N-1) begin
-                i <= i + 1;
-                j <= 0;
-                k <= 0;
-                matrix_c[i][j] <= product + accumulator;
-                accumulator <= 0;
-            end
-            
-            else if (k == N-1 && j < N-1) begin
-                 j <= j + 1;
-                 k <= 0;
-                 matrix_c[i][j] <= product + accumulator;
-                 accumulator <= 0;
-            end
-            
+
             else begin
-                accumulator <= product + accumulator;
                 k <= k + 1;
             end
         end
