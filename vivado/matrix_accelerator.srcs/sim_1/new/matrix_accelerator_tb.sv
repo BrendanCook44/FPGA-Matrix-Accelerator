@@ -38,10 +38,13 @@ module matrix_accelerator_tb;
     // Package imports
     import matrix_accelerator_pkg::*;
 
-    // Matrix copies to compare DUT results against
+    // Matrix testbench copies to compare DUT results against
     logic signed [7:0] matrixA [N][N];
     logic signed [7:0] matrixB [N][N];
     logic signed [31:0] matrixC [N][N];
+    
+    // DUT result matrix
+    logic signed [31:0] received_output_matrix [N][N];
 
     // Queue to hold TX bytes received from the DUT
     logic [7:0] tx_bytes[$];
@@ -156,6 +159,7 @@ module matrix_accelerator_tb;
     // Verify output matrix results and compare to golden values computed from testbench side copies
     task automatic verify_output_matrix();
         int counter = 0;
+
 
         $display("Verifying output matrix...");
 
