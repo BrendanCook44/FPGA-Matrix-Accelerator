@@ -59,6 +59,9 @@ module matrix_accelerator #(
     // Accumulator    
     logic signed [ACCELERATOR_WIDTH-1:0] accumulator = 0;
 
+    // Product of the current operands; recomputed whenever i, j or k change
+    (* use_dsp = "yes" *) logic signed [15:0] product;
+
     // Create a single signal that contains the entire output matrix element
     logic signed [BYTES_PER_ELEMENT*8-1:0] tx_element;
 
@@ -70,6 +73,11 @@ module matrix_accelerator #(
     // Select bit index of the sign extended element
     always_comb begin
         tx_byte = tx_element[byte_index*8+:8];
+    end
+
+    // Compute the product of the current operands
+    always_comb begin
+        product = matrix_a[i][k] * matrix_b[k][j];
     end
     
     always_ff @ (posedge clk) begin
@@ -127,7 +135,7 @@ module matrix_accelerator #(
                 i <= 0;
                 j <= 0;
                 k <= 0;
-                matrix_c[i][j] <= (matrix_a[i][k] * matrix_b[k][j]) + accumulator;
+                matrix_c[i][j] <= product + accumulator;
                 accumulator <= 0;
                 state <= TRANSMITTING_MATRIX;
             end
@@ -136,19 +144,19 @@ module matrix_accelerator #(
                 i <= i + 1;
                 j <= 0;
                 k <= 0;
-                matrix_c[i][j] <= (matrix_a[i][k] * matrix_b[k][j]) + accumulator;
+                matrix_c[i][j] <= product + accumulator;
                 accumulator <= 0;
             end
             
             else if (k == N-1 && j < N-1) begin
                  j <= j + 1;
                  k <= 0;
-                 matrix_c[i][j] <= (matrix_a[i][k] * matrix_b[k][j]) + accumulator;
+                 matrix_c[i][j] <= product + accumulator;
                  accumulator <= 0;
             end
             
             else begin
-                accumulator <= accumulator + (matrix_a[i][k] * matrix_b[k][j]);
+                accumulator <= product + accumulator;
                 k <= k + 1;
             end
         end
