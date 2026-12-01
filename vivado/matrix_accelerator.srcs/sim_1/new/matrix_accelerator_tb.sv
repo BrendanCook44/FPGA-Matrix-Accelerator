@@ -26,6 +26,9 @@ module matrix_accelerator_tb;
     // Timeout for the output wait: TX busy time for every byte, x3 margin to cover the N^3 compute cycles and handshake edges
     localparam EXPECTED_MAX_CLOCK_CYCLES = EXPECTED_TX_BYTES * TX_BUSY_CLKS * 3;
 
+    // Seed for reproducibility
+    localparam RANDOM_SEED = 12345;
+
     matrix_accelerator #(.N(N)) dut (
         .clk(clk),
         .data_in(data_in),
@@ -66,12 +69,12 @@ module matrix_accelerator_tb;
         end
     end
     
-    // Task to fill matrices with random values
-    task automatic fill_random();
+    // Task to fill matrices with random values using a seed for reproducibility
+    task automatic fill_random(input int seed);
         for (int i = 0; i < N; i++) begin
             for (int j = 0; j < N; j++) begin
-                matrixA[i][j] = $urandom();
-                matrixB[i][j] = $urandom();
+                matrixA[i][j] = $random(seed);
+                matrixB[i][j] = $random(seed);
             end
         end
     endtask
@@ -220,7 +223,7 @@ module matrix_accelerator_tb;
         send_matrix_bytes();
         verify_output_matrix();
 
-        // Test: -128, B = 127 (worst-case negative magnitude)
+        // Test: A = -128, B = 127 (worst-case negative magnitude)
         $display("Test: constant A = -128, B = 127");
         fill_constant(-128, 127);
         compute_golden_output_matrix();
@@ -234,12 +237,12 @@ module matrix_accelerator_tb;
         send_matrix_bytes();
         verify_output_matrix();
 
-        // Test: Random matrix
-        // $display("Test: Random matrix");
-        // fill_random();
-        // compute_golden_output_matrix();
-        // send_matrix_bytes();
-        // verify_output_matrix();
+        // Test: Random matrix with seed for reproducibility
+        $display("Test: Random matrix with seed %0d", RANDOM_SEED);
+        fill_random(RANDOM_SEED);
+        compute_golden_output_matrix();
+        send_matrix_bytes();
+        verify_output_matrix();
 
         $display("End of matrix accelerator module simulation");
         $finish;
