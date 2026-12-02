@@ -1,66 +1,103 @@
-import serial
+import sys
 import time
+
 import numpy as np
+import serial
 
 # matrix_accelerator.py
-# The script will control the matrix accelerator via serial port and compare matrix multiplication results between FPGA and Python
+# Sends matrices A and B to the FPGA over UART, reads back C = A x B, and compares it with NumPy
+# Usage: uv run scripts/matrix_accelerator.py [PORT]   (default COM3)
 
-def open_serial_port(baud_rate):
-    # Open the serial port
-    serial_port = serial.Serial(
-        port="COM3",                # Serial port name on Windows
-        baudrate=baud_rate,         # Baud rate
+N = 8
+BYTES_PER_ELEMENT = 3
+OUTPUT_BYTES = N * N * BYTES_PER_ELEMENT  # 192 for N = 8
+BAUD_RATE = 115200
+RANDOM_SEED = 12345
+
+
+def open_serial_port(port, baud_rate):
+    # Open the serial port; timeout covers the ~17 ms it takes to receive 192 bytes, with margin
+    return serial.Serial(
+        port=port,
+        baudrate=baud_rate,
         bytesize=serial.EIGHTBITS,
         parity=serial.PARITY_NONE,
         stopbits=serial.STOPBITS_ONE,
-        timeout=1,                  # Read timeout in seconds
+        timeout=2,
     )
 
-    return serial_port
-
-def close_serial_port(serial_port):
-    # Close the serial port
-    serial_port.close()
 
 def send_matrix_data(serial_port, matrix_a, matrix_b):
-    # Send the matrix data to the FPGA via UART
-
+    # Send A then B, row-major, as raw signed bytes (128 bytes for N = 8)
     a_bytes = np.asarray(matrix_a, dtype=np.int8).tobytes()
     b_bytes = np.asarray(matrix_b, dtype=np.int8).tobytes()
-    matrix_data = a_bytes + b_bytes
-    serial_port.write(matrix_data)
+    serial_port.write(a_bytes + b_bytes)
+
 
 def receive_computed_matrix(serial_port):
-    # Receive the computed matrix from the FPGA via UART
-    # The computed output matrix is 192 bytes, 3 bytes per element
-    print("Receiving computed matrix...")
-    output_matrix = serial_port.read(192)
+    # Read C: N*N elements, BYTES_PER_ELEMENT bytes each, LSB first, row-major, signed
+    raw = serial_port.read(OUTPUT_BYTES)
 
-    if len(output_matrix) != 192:
-        print("Error: Received matrix is not 192 bytes")
+    if len(raw) != OUTPUT_BYTES:
+        print(f"Error: received {len(raw)} of {OUTPUT_BYTES} bytes")
         return None
 
-    return output_matrix
+    values = [
+        int.from_bytes(raw[n:n + BYTES_PER_ELEMENT], "little", signed=True)
+        for n in range(0, OUTPUT_BYTES, BYTES_PER_ELEMENT)
+    ]
+    return np.array(values, dtype=np.int64).reshape(N, N)
+
 
 def compare_matrix_results(matrix_a, matrix_b, output_matrix):
-    # Compute the matrix multiplication accumulation using numpy and compare with the output matrix from the FPGA
-    print("Comparing matrix results...")
+    # Golden model: NumPy matrix multiply in 64-bit, independent of the FPGA's accumulator width
+    expected = np.asarray(matrix_a, dtype=np.int64) @ np.asarray(matrix_b, dtype=np.int64)
+    mismatches = np.argwhere(expected != output_matrix)
+
+    for i, j in mismatches:
+        print(f"  Mismatch at C[{i}][{j}]: expected {expected[i, j]}, received {output_matrix[i, j]}")
+
+    return len(mismatches) == 0
+
+
+def run_test(serial_port, label, matrix_a, matrix_b):
+    print(f"Test: {label}")
+    serial_port.reset_input_buffer()
+
+    start = time.perf_counter()
+    send_matrix_data(serial_port, matrix_a, matrix_b)
+    output_matrix = receive_computed_matrix(serial_port)
+    elapsed_ms = (time.perf_counter() - start) * 1000
+
+    if output_matrix is None:
+        print("  FAIL: no complete result")
+        return False
+
+    passed = compare_matrix_results(matrix_a, matrix_b, output_matrix)
+    print(f"  {'PASS' if passed else 'FAIL'}: round trip {elapsed_ms:.1f} ms")
+    return passed
+
 
 def main():
-    # Main function to interact with the matrix accelerator
-    # Each element in the matrix is a signed 8-bit integer
+    port = sys.argv[1] if len(sys.argv) > 1 else "COM3"
+    serial_port = open_serial_port(port, BAUD_RATE)
+    print(f"Serial port {port} opened")
 
-    # Open the serial port
-    serial_port = open_serial_port(115200)
-    print("Serial port opened")
+    rng = np.random.default_rng(RANDOM_SEED)
+    numbered = np.arange(N * N).reshape(N, N)
 
-    # Test: matrices A and B all zeros
-    matrix_a = [[0] * 8 for _ in range(8)]
-    matrix_b = [[0] * 8 for _ in range(8)]
-    send_matrix_data(serial_port, matrix_a, matrix_b)
+    tests = [
+        ("constant A = -128, B = -128", np.full((N, N), -128), np.full((N, N), -128)),
+        ("constant A = -128, B = 127", np.full((N, N), -128), np.full((N, N), 127)),
+        ("numbered A x identity B", numbered, np.eye(N, dtype=int)),
+        (f"random, seed {RANDOM_SEED}", rng.integers(-128, 128, (N, N)), rng.integers(-128, 128, (N, N))),
+    ]
 
-    close_serial_port(serial_port)
-    print("Serial port closed")
+    results = [run_test(serial_port, label, a, b) for label, a, b in tests]
+
+    serial_port.close()
+    print(f"Serial port closed. {sum(results)} of {len(results)} tests passed")
+
 
 if __name__ == "__main__":
     main()

@@ -4,7 +4,7 @@ An 8×8 signed int8 matrix-multiply accelerator, written in SystemVerilog for th
 
 The project was built in stages on the same board: a single-MAC sequential datapath (first with a LUT multiplier, then a DSP48), followed by the 64-PE DSP array. Each build is measured for utilization, timing and compute cycles; see [Results](#results).
 
-> **Status:** UART layer verified on hardware. The 64-PE array is verified in simulation end to end (load, compute, transmit) against an independent golden model and meets timing at 100 MHz. Board bring-up in progress.
+> **Status:** UART layer verified on hardware. The 64-PE array is verified in simulation end to end (load, compute, transmit) against an independent golden model, meets timing at 100 MHz, and runs on the Basys 3, matching NumPy on all host tests.
 
 ---
 
@@ -94,7 +94,16 @@ The single-MAC builds miss timing on the same path: the counter fans out to 64:1
 
 ### On hardware
 
-*Pending board bring-up:* bitstream on the Basys 3, host-script check against NumPy, and measured transfer time.
+The 64-PE array bitstream runs on the Basys 3. The host script (`scripts/matrix_accelerator.py`) sends four test cases over UART and compares each returned C with NumPy `A @ B`. All four match exactly.
+
+| Test | Result | Round trip |
+|---|---|---|
+| A = −128, B = −128 (largest positive result) | Pass | 28.2 ms |
+| A = −128, B = 127 (negative results, sign extension) | Pass | 31.5 ms |
+| Numbered A × identity B | Pass | 31.9 ms |
+| Random, seed 12345 | Pass | 31.9 ms |
+
+The measured round trip matches the 27.8 ms UART model; the remainder is host-side USB-serial and Python overhead. Compute is 80 ns of it.
 
 ---
 
@@ -154,9 +163,9 @@ The host script's dependencies are pinned in `pyproject.toml` and `uv.lock`. Any
 **Hardware**
 1. Set `matrix_accelerator_top` as the synthesis top and generate the bitstream.
 2. Program the Basys 3 over USB.
-3. Run the host script. The serial port is set in `open_serial_port()` and defaults to `COM3` (Windows). On macOS, change it to the board's `/dev/tty.usbserial-*` device (`ls /dev/tty.usbserial-*` lists it).
+3. Run the host script, passing the board's serial port (default `COM3` on Windows; on macOS use the `/dev/tty.usbserial-*` device that `ls /dev/tty.usbserial-*` lists). It runs four test cases and prints pass/fail and the round-trip time for each.
    ```
-   uv run scripts/matrix_accelerator.py
+   uv run scripts/matrix_accelerator.py COM3
    ```
 
 ---
