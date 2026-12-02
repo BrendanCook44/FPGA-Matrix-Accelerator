@@ -1,10 +1,10 @@
 # FPGA Matrix ML Accelerator
 
-An 8×8 signed int8 matrix-multiply accelerator, written in SystemVerilog for the AMD Artix-7 (Digilent Basys 3). A host PC streams two matrices to the board over UART. The FPGA computes `C = A × B` with an N-generic accumulator width and streams the result back. A Python host script checks it against NumPy.
+An 8×8 signed int8 matrix-multiply accelerator, written in SystemVerilog for the AMD Artix-7 (Digilent Basys 3). A host PC streams two matrices to the board over UART. The FPGA computes `C = A × B` on a 64-PE output-stationary array of DSP48 slices, with an N-generic accumulator width, and streams the result back. A Python host script checks it against NumPy.
 
-The project is being built in stages. A single-MAC sequential datapath is followed by a 64-PE output-stationary DSP48 array, and each stage is measured for utilization, timing and throughput on the same board.
+The project was built in stages on the same board: a single-MAC sequential datapath (first with a LUT multiplier, then a DSP48), followed by the 64-PE DSP array. Each build is measured for utilization, timing and compute cycles; see [Results](#results).
 
-> **Status:** UART layer verified on hardware. Accelerator verified in simulation end to end (load, compute, transmit) against an independent golden model; board bring-up in progress.
+> **Status:** UART layer verified on hardware. The 64-PE array is verified in simulation end to end (load, compute, transmit) against an independent golden model and meets timing at 100 MHz. Board bring-up in progress.
 
 ---
 
@@ -13,7 +13,7 @@ The project is being built in stages. A single-MAC sequential datapath is follow
 ```mermaid
 flowchart LR
     PC["Host PC<br/>Python + pyserial"] -- "RsRx · 128 B<br/>(A, then B)" --> RX["uart_rx<br/>2-FF sync,<br/>mid-bit sampling"]
-    RX -- "data_in<br/>data_valid" --> ACC["matrix_accelerator<br/>FSM + datapath"]
+    RX -- "data_in<br/>data_valid" --> ACC["matrix_accelerator<br/>FSM + 64-PE DSP array"]
     ACC -- "data_out<br/>tx_start" --> TX["uart_tx"]
     TX -- "tx_ready" --> ACC
     TX -- "RsTx · 192 B<br/>(C)" --> PC
@@ -27,14 +27,14 @@ flowchart LR
 stateDiagram-v2
     [*] --> RECEIVING_DATA
     RECEIVING_DATA --> COMPUTING_MATRIX: 2·N² bytes loaded
-    COMPUTING_MATRIX --> TRANSMITTING_MATRIX: last C element stored
+    COMPUTING_MATRIX --> TRANSMITTING_MATRIX: N k-steps done
     TRANSMITTING_MATRIX --> RECEIVING_DATA: BYTES_PER_ELEMENT·N² bytes sent
 ```
 
 | State | Behavior |
 |---|---|
 | `RECEIVING_DATA` | Each `data_valid` pulse stores `data_in` row-major into A (first N² bytes), then into B (next N²). |
-| `COMPUTING_MATRIX` | Nested `k → j → i` counters drive one multiply-accumulate per clock. When `k == N-1`, `accumulator + product` is written to `C[i][j]` and the accumulator clears. |
+| `COMPUTING_MATRIX` | All N² PEs (one DSP48E1 each) work in parallel. On every clock, PE `[row][column]` adds `A[row][k] · B[k][column]` to its own `C[row][column]`, held in the DSP's P register; on `k == 0` it adds to 0 instead, which starts a fresh sum. Each row of PEs shares `A[row][k]` and each column shares `B[k][column]`, so `k` is the only operand select. N clocks (8) in total. |
 | `TRANSMITTING_MATRIX` | Each `C[i][j]` is sent as `BYTES_PER_ELEMENT` bytes (3 for N = 8), LSB first, row-major. A new byte is issued on `tx_ready && !tx_start`. The `!tx_start` guard stops a double send during the one-cycle lag before `tx_ready` drops. |
 
 ### Numeric format
@@ -59,9 +59,9 @@ UART runs at 115200 baud, 8N1. At a 100 MHz clock, `CLKS_PER_BIT = 868` (actual 
 
 ## Performance model
 
-The single-MAC datapath takes N³ = 512 cycles, about **5.1 µs** at 100 MHz. One transaction moves 320 bytes × 10 bits at 115200 baud, about **27.8 ms**. That makes the system roughly **5,000× I/O-bound**. The UART link, not compute, limits end-to-end throughput.
+One transaction moves 320 bytes × 10 bits at 115200 baud, about **27.8 ms**. The 64-PE array computes C in N = 8 cycles, **80 ns** at 100 MHz, so the system is roughly **350,000× I/O-bound**. The earlier single-MAC datapath took N³ = 512 cycles (5.1 µs), about 5,000× I/O-bound.
 
-The planned DSP array cuts compute from 512 cycles to 8. That won't change end-to-end latency over UART, but it shows the datapath tradeoff (DSP and LUT cost vs. cycles), which is the main thing this project measures. Measured numbers will go in [Results](#results).
+Cutting compute from 512 cycles to 8 doesn't change end-to-end latency over UART. What it shows is the datapath tradeoff, trading DSP slices for cycles, which is what this project measures. Once compute is parallel, data movement is the bottleneck.
 
 ---
 
@@ -80,13 +80,21 @@ The UART layer was brought up first as an echo-plus-one design. It's kept as a k
 | WNS / WHS | 5.409 ns / 0.152 ns |
 | Fmax equivalent | ~218 MHz |
 
-### Single-MAC accelerator
+### Accelerator builds (implementation)
 
-*Pending board bring-up:* utilization, WNS/fmax and measured transfer vs. compute time. Implementation reports for each build are in [`reports/`](reports/).
+Routed results at a 100 MHz constraint. Raw reports and per-build worst-path breakdowns are in [`reports/`](reports/).
 
-### 64-PE DSP array
+| Build | Compute cycles | LUT | FF | DSP | WNS | Fmax | Failing endpoints |
+|---|---|---|---|---|---|---|---|
+| Single MAC, LUT multiplier | 512 | 1,276 | 2,355 | 0 | −0.731 ns | 93.2 MHz | 169 |
+| Single MAC, DSP multiplier | 512 | 858 | 2,319 | 1 | −0.048 ns | 99.5 MHz | 5 |
+| **64-PE DSP array** | **8** | **858** | **1,113** | **64** | **+0.610 ns** | **106.5 MHz** | **0** |
 
-*Planned.*
+The single-MAC builds miss timing on the same path: the counter fans out to 64:1 operand muxes, through the multiply-add, and the result fans out to all 64 C registers. The array removes both ends of that path. Each PE keeps its result in its own DSP, and the operand select shrinks to an 8:1 mux on `k`. It meets timing with 64× the multipliers and the same LUT count as the single-DSP build. Its worst path is now the broadcast of each operand to 8 DSPs.
+
+### On hardware
+
+*Pending board bring-up:* bitstream on the Basys 3, host-script check against NumPy, and measured transfer time.
 
 ---
 
@@ -98,7 +106,7 @@ The UART layer was brought up first as an echo-plus-one design. It's kept as a k
 │   └── matrix_accelerator.srcs/
 │       ├── sources_1/new/
 │       │   ├── matrix_accelerator_top.sv      Top level: uart_rx + accelerator + uart_tx
-│       │   ├── matrix_accelerator.sv          FSM and MAC datapath
+│       │   ├── matrix_accelerator.sv          FSM and 64-PE DSP array datapath
 │       │   ├── matrix_accelerator_pkg.sv      state_t / matrix_selection_t enums
 │       │   ├── uart_rx.v, uart_tx.v           UART PHY (verified)
 │       │   └── uart_echo_top.v, echo_core.v   Phase 0 echo design
