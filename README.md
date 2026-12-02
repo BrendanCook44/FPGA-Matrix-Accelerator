@@ -107,6 +107,16 @@ The measured round trip matches the 27.8 ms UART model; the remainder is host-si
 
 ---
 
+## Roadmap
+
+Each step targets a limit measured in the current design.
+
+1. **Systolic dataflow.** Pass operands between neighboring PEs through registers instead of broadcasting each one to 8 DSPs. Broadcast routing is 83% of the array's current worst path, and neighbor-to-neighbor links keep every wire short with a fanout of 1.
+2. **On-chip weights.** Keep weights resident in block RAM so only inputs and results cross the UART link. Moving operands is now ~350,000× slower than computing on them, so data movement is the bottleneck to attack.
+3. **Quantized int8 MLP inference.** Run a small trained int8 neural network end to end on the board, with the host only sending inputs and reading predictions, and compare the outputs against the same quantized network in NumPy.
+
+---
+
 ## Repository layout
 
 ```
